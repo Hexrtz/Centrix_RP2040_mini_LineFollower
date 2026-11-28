@@ -209,6 +209,7 @@ float position() {
     lastPosition = (float)sumW / sumV;  // 0..15000 (7500 = กลาง)
   } else {
     onLine = false;
+    return lastPosition > 7500 ? 15000:0 ;
   }
 
   return lastPosition;
