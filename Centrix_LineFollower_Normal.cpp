@@ -44,7 +44,7 @@ int LINE_TH           = 250;     // 0..1000
 int MUX_SETTLE_US     = 100;     // us (20us น้อยเกินไป ทำให้ค่าช่องข้างเคียงรั่วเข้ามา)
 int MOTOR_DEADBAND    = 0;
 int TURN_SPEED        = 50;      // % ความเร็วเลี้ยว
-int CROSS_FORWARD_MS  = 120;     // ms เดินหน้าก่อนเลี้ยว
+int CROSS_FORWARD_MS  = 5;     // ms เดินหน้าก่อนเลี้ยว
 int CROSS_PASS_MS     = 180;     // ms เดินหน้าข้ามแยกสำหรับ action 'p'
 
 const uint32_t PWM_FREQ  = 20000;
@@ -193,8 +193,8 @@ float position() {
 
     int v = map(rawVal[i], calWhite[i], calBlack[i], 0, 1000);
     v = constrain(v, 0, 1000);
-    if (v > 800) v = 1000;
-    else if (v < 250) v = 0;
+    // if (v > 800) v = 1000;
+    // else if (v < 250) v = 0;
     if (!LINE_IS_BLACK) v = 1000 - v;
     normVal[i] = v;
 
@@ -343,7 +343,7 @@ void turnLeft() {
     delay(CROSS_FORWARD_MS);
   }
   Motor(-TURN_SPEED, TURN_SPEED);
-  delay(120);  // หมุนพ้นเส้นเดิม
+  delay(15);  // หมุนพ้นเส้นเดิม
 
   uint32_t t0 = millis();
   while (millis() - t0 < 1200) {  // safety timeout 1.2s
@@ -361,7 +361,7 @@ void turnRight() {
     delay(CROSS_FORWARD_MS);
   }
   Motor(TURN_SPEED, -TURN_SPEED);
-  delay(120);  // หมุนพ้นเส้นเดิม
+  delay(15);  // หมุนพ้นเส้นเดิม
 
   uint32_t t0 = millis();
   while (millis() - t0 < 1200) {  // safety timeout 1.2s
