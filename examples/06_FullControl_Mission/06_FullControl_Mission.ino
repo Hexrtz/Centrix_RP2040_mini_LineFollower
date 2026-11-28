@@ -19,27 +19,27 @@ void setup() {
 
   // 1. ออกตัวช่วงแรกด้วยความเร็ว 55% เป็นเวลา 1.5 วินาที
   Serial.println(F("[Step 1] Soft Start 1500 ms"));
-  PD_Time(55, 1.2, 14, 1500);
+  PD_Time(55, 0.015, 0.15, 1500);
 
   // 2. วิ่งต่อเนื่องจนเซนเซอร์ริมซ้ายเจอเส้นตัวเดียว แล้วเลี้ยวซ้าย 90 องศา ('l')
   Serial.println(F("[Step 2] Follow line until Left Junction -> Turn Left"));
-  PD_Left(60, 1.3, 16, 'l');
+  PD_Left(60, 0.017, 0.20, 'l');
 
   // 3. วิ่งต่อเนื่องจนเซนเซอร์ริมขวาเจอเส้นตัวเดียว แล้วเลี้ยวขวา 90 องศา ('r')
   Serial.println(F("[Step 3] Follow line until Right Junction -> Turn Right"));
-  PD_Right(60, 1.3, 16, 'r');
+  PD_Right(60, 0.017, 0.20, 'r');
 
   // 4. วิ่งทางตรงยาวด้วยความเร็ว 75% เป็นเวลา 2.5 วินาที
   Serial.println(F("[Step 4] Fast section 2500 ms"));
-  PD_Time(75, 1.5, 22, 2500);
+  PD_Time(75, 0.020, 0.30, 2500);
 
   // 5. วิ่งไปเรื่อยๆ จนเจอทางแยกตัดรูปบวก (+) ให้วิ่งข้ามแยกไปตรงๆ ('p' = pass)
   Serial.println(F("[Step 5] Cross Intersection -> Pass"));
-  PD_Cross(60, 1.3, 16, 'p');
+  PD_Cross(60, 0.017, 0.20, 'p');
 
   // 6. วิ่งต่อไปจนถึงเส้นหยุดสุดท้าย (ริมซ้ายและขวาเจอเส้นพร้อมกัน) แล้วเบรกนิ่ง ('s')
   Serial.println(F("[Step 6] Finish Line -> Stop"));
-  PD_Cross(60, 1.3, 16, 's');
+  PD_Cross(60, 0.017, 0.20, 's');
 
   // ==================== สิ้นสุดภารกิจ ====================
   Stop();

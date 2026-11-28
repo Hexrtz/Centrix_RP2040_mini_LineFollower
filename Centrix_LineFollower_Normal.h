@@ -29,11 +29,9 @@ extern bool SENSOR_REVERSE;   // true if CH0 is on the RIGHT side
 extern bool LEFT_INVERT;      // flip if left motor spins backwards
 extern bool RIGHT_INVERT;     // flip if right motor spins backwards
 
-extern uint32_t LOOP_US;      // PD period 1000 us (1 kHz)
 extern int CAL_SPEED;         // spin speed while calibrating (%)
-extern int NOISE_TH;          // ignore normalized values below this (0..1000)
-extern int LINE_TH;           // max value below this = no line
-extern int MUX_SETTLE_US;     // mux settle time per channel
+extern int LINE_TH;           // normalized value (0..1000) ที่ถือว่าเจอเส้น
+extern int MUX_SETTLE_US;     // mux settle time per channel (us)
 extern int MOTOR_DEADBAND;    // PWM deadband compensation
 extern int TURN_SPEED;        // ความเร็วในการเลี้ยว 90 องศา (%)
 extern int CROSS_FORWARD_MS;  // เวลาเดินหน้าเล็กน้อยก่อนเลี้ยว (ms)
@@ -43,11 +41,11 @@ extern const uint32_t PWM_FREQ;
 extern const int PWM_RANGE;
 
 // ============================ EEPROM =======================================
-const uint32_t CAL_MAGIC = 0x4C465031;  // "LFP1"
+const uint32_t CAL_MAGIC = 0x4C465032;  // "LFP2"
 struct CalData {
   uint32_t magic;
-  uint16_t minV[NUM_SENSORS];
-  uint16_t maxV[NUM_SENSORS];
+  uint16_t blackV[NUM_SENSORS];
+  uint16_t whiteV[NUM_SENSORS];
   uint32_t checksum;
 };
 
@@ -55,17 +53,16 @@ struct CalData {
 extern Adafruit_NeoPixel led;
 
 extern uint16_t rawVal[NUM_SENSORS];
-extern uint16_t MIN[NUM_SENSORS], MAX[NUM_SENSORS];
-#define calMin MIN
-#define calMax MAX
+extern uint16_t calBlack[NUM_SENSORS];  // ค่า ADC ตอนอยู่บนสีดำ (ค่าสูง)
+extern uint16_t calWhite[NUM_SENSORS];  // ค่า ADC ตอนอยู่บนสีขาว (ค่าต่ำ)
 
 extern int normVal[NUM_SENSORS];
 extern bool calibrated;
 extern bool onLine;
 
-extern float lastError;
+extern float Error;
+extern float Last_Error;
 extern float lastPosition;
-extern uint32_t lastPDus;
 
 // ============================ API FUNCTIONS ================================
 
@@ -91,6 +88,9 @@ void ShowSensor();
 void ShowLine();
 
 // 4. Line Follower (PD)
+//    Error = position() - 7500
+//    Power = Kp*Error + Kd*(Error - Last_Error)
+//    Motor(speed + Power, speed - Power)
 void PD(float speed, float Kp, float Kd);
 void PD_Time(float speed, float Kp, float Kd, uint32_t time_ms);
 void PD_Cross(float speed, float Kp, float Kd, char action = 's');

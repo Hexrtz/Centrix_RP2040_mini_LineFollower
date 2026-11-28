@@ -29,17 +29,24 @@
 #include <Centrix_LineFollower_Normal.h>
 
 void setup() {
-  initRobot();       // เริ่มต้นบอร์ด, มอเตอร์, เซนเซอร์ และโหลดค่า Calibrate
+  initRobot();       // เริ่มต้นบอร์ด, มอเตอร์, เซนเซอร์ และโหลดค่า Calibrate จาก EEPROM
   waitForStart();    // แสดงไฟ Rainbow + รอสวิตช์ SW2 ออกตัว (หรือกด SW1 เพื่อ Calibrate)
 
   // วิ่งตามเวลา (Speed%, Kp, Kd, เวลา ms)
-  PD_Time(60, 1.3, 12, 8000);
+  PD_Time(60, 0.015, 0.15, 8000);
 }
 
 void loop() {
-  // วิ่งในลูป
-  PD(65, 1.3, 18);
+  PD(65, 0.017, 0.20);
 }
+```
+
+### สมการ PD (เหมือน SpaceS_LineFollow16sensor)
+```cpp
+Error = position() - 7500;                       // -7500 .. +7500
+Power = Kp * Error + Kd * (Error - Last_Error);
+Last_Error = Error;
+Motor(speed + Power, speed - Power);
 ```
 
 ## ตัวอย่างโปรแกรมใน Examples (7 หัวข้อพร้อมใช้งาน)
@@ -47,7 +54,7 @@ void loop() {
 1. **`01_TestMotor`** : ทดสอบเดินหน้า, ถอยหลัง, เลี้ยวซ้าย, เลี้ยวขวา, หมุนสปิน, เบรก
 2. **`02_TestLED`** : ทดสอบไฟ RGB NeoPixel (สีพื้นฐาน, กระพริบ, ไฟสถานะ, ไฟสีรุ้ง Rainbow)
 3. **`03_ReadSensor`** : อ่านค่าดิบ ADC 16 ช่อง, อ่านตำแหน่งเส้น (position), และวิธีกำหนด Pin เซนเซอร์
-4. **`04_Calibration_EEPROM`** : การ Calibrate แสง ขาว/ดำ, บันทึก/โหลด EEPROM, และแสดงตารางค่าแสง
+4. **`04_Calibration_EEPROM`** : การ Calibrate แสง ขาว/ดำ, บันทึก/โหลด EEPROM, และแสดงตารางค่าแสง (ช่องที่ขึ้น LOW = เซนเซอร์น่าจะเสีย)
 5. **`05_SimplePD`** : ตัวอย่างการเดินตามเส้นด้วย PD แบบเข้าใจง่าย พร้อมคำแนะนำการจูน Kp, Kd
 6. **`06_FullControl_Mission`** : ตัวอย่างการวิ่งภารกิจเต็มรูปแบบ (Soft Start, ตรวจจับแยกซ้าย/ขวา, เลี้ยว 90 องศา, ข้ามแยก, หยุดเส้นชัย)
 7. **`07_Competition_Template`** : เทมเพลตลงสนามแข่งจริง (ตั้งค่า Pin เซนเซอร์ได้, มีโหมดตรวจเช็คเซนเซอร์, รวมรูปแบบ PD หลากหลายในแต่ละ Mission, และใช้ Stop() ใน loop)
@@ -69,10 +76,10 @@ void loop() {
 | **เซนเซอร์** | `position()` | อ่านตำแหน่งเส้น คืนค่า `0 .. 15000` (กึ่งกลาง = `7500`) |
 | | `readPosition(pos)` | อ่านตำแหน่งเส้นและคืนค่า `true/false` ตามสถานะเจอเส้น |
 | | `onLine` | ตัวแปร `bool` บ่งบอกว่าหุ่นยนต์จับเส้นได้หรือไม่ |
-| | `Calibrate()` | สั่งหมุนตัวกวาดเส้นเพื่อ Calibrate และบันทึก EEPROM |
+| | `Calibrate()` | หมุนตัวกวาดเส้นเก็บค่า แล้วบันทึก EEPROM เสมอ (ช่องที่ค่าไม่ดีจะขึ้น `<-- LOW` ใน Serial) |
 | | `ShowSensor()` | วนพิมพ์ค่า ADC ดิบ 16 ช่องออก Serial Monitor |
 | | `ShowLine()` | วนพิมพ์ค่า Calibrated และตำแหน่งเส้นออก Serial Monitor |
-| **เดินตามเส้น** | `PD(speed, Kp, Kd)` | เดินตามเส้น 1 สเต็ปที่ความถี่คงที่ 1 kHz |
+| **เดินตามเส้น** | `PD(speed, Kp, Kd)` | อ่านเซนเซอร์และสั่งมอเตอร์ 1 รอบด้วยสมการ PD |
 | | `PD_Time(speed, Kp, Kd, time_ms)` | เดินตามเส้นเป็นเวลาที่กำหนด (มิลลิวินาที) |
 | | `PD_Cross(speed, Kp, Kd, action)` | วิ่งจนริมซ้ายและขวาเจอเส้นตัดพร้อมกัน แล้วทำ action (`'s'`, `'l'`, `'r'`, `'p'`) |
 | | `PD_Left(speed, Kp, Kd, action)` | วิ่งจนริมซ้ายเจอเส้นตัวเดียว แล้วทำ action (`'s'`, `'l'`, `'r'`, `'p'`) |

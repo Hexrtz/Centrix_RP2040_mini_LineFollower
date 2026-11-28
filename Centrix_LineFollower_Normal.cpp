@@ -39,11 +39,9 @@ bool SENSOR_REVERSE   = false;
 bool LEFT_INVERT      = false;
 bool RIGHT_INVERT     = false;
 
-uint32_t LOOP_US      = 1000;    // 1 kHz
 int CAL_SPEED         = 45;      // %
-int NOISE_TH          = 60;      // 0..1000
 int LINE_TH           = 250;     // 0..1000
-int MUX_SETTLE_US     = 20;      // us
+int MUX_SETTLE_US     = 100;     // us (20us น้อยเกินไป ทำให้ค่าช่องข้างเคียงรั่วเข้ามา)
 int MOTOR_DEADBAND    = 0;
 int TURN_SPEED        = 50;      // % ความเร็วเลี้ยว
 int CROSS_FORWARD_MS  = 120;     // ms เดินหน้าก่อนเลี้ยว
@@ -56,16 +54,16 @@ const int PWM_RANGE      = 255;
 Adafruit_NeoPixel led(1, LED_PIN, NEO_GRB + NEO_KHZ800);
 
 uint16_t rawVal[NUM_SENSORS] = { 0 };
-uint16_t MIN[NUM_SENSORS]    = { 0 };
-uint16_t MAX[NUM_SENSORS]    = { 0 };
+uint16_t calBlack[NUM_SENSORS] = { 0 };  // ค่าจาก EEPROM หรือ Calibrate()
+uint16_t calWhite[NUM_SENSORS] = { 0 };
 
 int normVal[NUM_SENSORS]     = { 0 };
 bool calibrated              = false;
 bool onLine                  = false;
 
-float lastError              = 0.0f;
+float Error                  = 0.0f;
+float Last_Error             = 0.0f;
 float lastPosition           = 7500.0f;  // 0..15000 (7500 = กลาง)
-uint32_t lastPDus            = 0;
 
 // ============================ SYSTEM =======================================
 void initRobot() {
@@ -95,6 +93,7 @@ void initRobot() {
     printCalibration();
     blinkLed(0, 255, 0, 2, 120);
   } else {
+    calibrated = false;
     Serial.println(F("[Centrix] No calibration in EEPROM - press SW1 to calibrate"));
     blinkLed(255, 120, 0, 2, 120);
   }
@@ -187,12 +186,12 @@ float position() {
   int maxV = 0;
 
   for (int i = 0; i < NUM_SENSORS; i++) {
-    if (MAX[i] <= MIN[i]) {
+    if (calBlack[i] <= calWhite[i]) {
       normVal[i] = 0;
       continue;
     }
 
-    int v = map(rawVal[i], MIN[i], MAX[i], 0, 1000);
+    int v = map(rawVal[i], calWhite[i], calBlack[i], 0, 1000);
     v = constrain(v, 0, 1000);
     if (v > 800) v = 1000;
     else if (v < 250) v = 0;
@@ -243,17 +242,19 @@ void ShowLine() {
 }
 
 // ============================ CALIBRATION ==================================
-uint32_t calChecksum(const CalData &d) {
+// กด SW1 -> หมุนเก็บค่าแสง -> บันทึกลง EEPROM ทุกครั้ง (แม้ค่าจะไม่ดี)
+// ช่องที่ RANGE ต่ำจะขึ้น "<-- LOW" ใน Serial Monitor = เซนเซอร์ช่องนั้นน่าจะเสีย
+static uint32_t calChecksum(const CalData &d) {
   uint32_t s = d.magic;
-  for (int i = 0; i < NUM_SENSORS; i++) s = s * 31 + d.minV[i] * 7 + d.maxV[i];
+  for (int i = 0; i < NUM_SENSORS; i++) s = s * 31 + d.blackV[i] * 7 + d.whiteV[i];
   return s;
 }
 
 void saveCalibration() {
   CalData d;
   d.magic = CAL_MAGIC;
-  memcpy(d.minV, MIN, sizeof(MIN));
-  memcpy(d.maxV, MAX, sizeof(MAX));
+  memcpy(d.blackV, calBlack, sizeof(calBlack));
+  memcpy(d.whiteV, calWhite, sizeof(calWhite));
   d.checksum = calChecksum(d);
   EEPROM.put(0, d);
   EEPROM.commit();
@@ -264,17 +265,17 @@ bool loadCalibration() {
   CalData d;
   EEPROM.get(0, d);
   if (d.magic != CAL_MAGIC || d.checksum != calChecksum(d)) return false;
-  memcpy(MIN, d.minV, sizeof(MIN));
-  memcpy(MAX, d.maxV, sizeof(MAX));
+  memcpy(calBlack, d.blackV, sizeof(calBlack));
+  memcpy(calWhite, d.whiteV, sizeof(calWhite));
   return true;
 }
 
 void printCalibration() {
-  Serial.println(F("CH   BLACK/MAX  WHITE/MIN  RANGE"));
+  Serial.println(F("CH   BLACK  WHITE  RANGE"));
   for (int i = 0; i < NUM_SENSORS; i++) {
-    int range = MAX[i] - MIN[i];
-    Serial.printf("%2d   %9u  %9u  %5d%s\n", i, MAX[i], MIN[i], range,
-                  range < 300 ? "  <-- LOW" : "");
+    int range = (int)calBlack[i] - (int)calWhite[i];
+    Serial.printf("%2d   %5u  %5u  %5d%s\n", i, calBlack[i], calWhite[i], range,
+                  range < 300 ? "  <-- LOW (check sensor)" : "");
   }
 }
 
@@ -283,8 +284,8 @@ void Calibrate() {
   setLed(0, 180, 180);
 
   for (int i = 0; i < NUM_SENSORS; i++) {
-    MIN[i] = 4095;
-    MAX[i] = 0;
+    calWhite[i] = 4095;  // หาค่าต่ำสุด
+    calBlack[i] = 0;     // หาค่าสูงสุด
   }
 
   const int dirs[4] = { 1, -1, -1, 1 };  // หมุน ขวา, ซ้าย, ซ้าย, ขวา
@@ -294,8 +295,8 @@ void Calibrate() {
     while (millis() - t0 < 450) {
       readRaw();
       for (int i = 0; i < NUM_SENSORS; i++) {
-        if (rawVal[i] < MIN[i]) MIN[i] = rawVal[i];
-        if (rawVal[i] > MAX[i]) MAX[i] = rawVal[i];
+        if (rawVal[i] < calWhite[i]) calWhite[i] = rawVal[i];
+        if (rawVal[i] > calBlack[i]) calBlack[i] = rawVal[i];
       }
     }
   }
@@ -305,17 +306,17 @@ void Calibrate() {
 
   printCalibration();
 
-  bool ok = true;
+  int bad = 0;
   for (int i = 0; i < NUM_SENSORS; i++) {
-    if (MAX[i] - MIN[i] < 300) ok = false;
+    if ((int)calBlack[i] - (int)calWhite[i] < 300) bad++;
   }
 
   calibrated = true;
-  saveCalibration();
+  saveCalibration();  // บันทึกเสมอ แม้มีช่องที่ค่าไม่ดี
 
-  if (ok) blinkLed(0, 255, 0, 2, 120);
+  if (bad == 0) blinkLed(0, 255, 0, 2, 120);
   else {
-    Serial.println(F("[Centrix] WARNING: low sensor range"));
+    Serial.printf("[Centrix] WARNING: %d sensor(s) with low range - check sensors marked LOW\n", bad);
     blinkLed(255, 120, 0, 3, 150);
   }
   setLed(0, 40, 0);
@@ -323,18 +324,10 @@ void Calibrate() {
 
 // ============================ LINE FOLLOW (PD) =============================
 void PD(float speed, float Kp, float Kd) {
-  checkEmergencyStop();
-
-  while (micros() - lastPDus < LOOP_US) {}
-  lastPDus = micros();
-
-  // จุดกึ่งกลางคือ 7500 (error -100..+100 %)
-  float error = (position() - 7500.0f) / 75.0f;
-
-  float correction = Kp * error + Kd * (error - lastError);
-  lastError = error;
-
-  Motor(speed + correction, speed - correction);
+  Error = position() - 7500;
+  float PowerMotor = (Kp * Error) + (Kd * (Error - Last_Error));
+  Last_Error = Error;
+  Motor(speed + PowerMotor, speed - PowerMotor);
 }
 
 void PD_Time(float speed, float Kp, float Kd, uint32_t time_ms) {
@@ -401,13 +394,11 @@ void handleAction(char action, float speed) {
 void PD_Cross(float speed, float Kp, float Kd, char action) {
   // หากเพิ่งออกจากเส้นตัดเดิม ให้วิ่งพ้นเส้นเดิมก่อน
   while (normVal[0] >= LINE_TH && normVal[NUM_SENSORS - 1] >= LINE_TH) {
-    checkEmergencyStop();
     PD(speed, Kp, Kd);
   }
 
   // วิ่งจนกว่าริมซ้ายและขวาจะเจอเส้นพร้อมกัน
   while (true) {
-    checkEmergencyStop();
     PD(speed, Kp, Kd);
     if (normVal[0] >= LINE_TH && normVal[NUM_SENSORS - 1] >= LINE_TH) {
       break;
@@ -421,13 +412,11 @@ void PD_Cross(float speed, float Kp, float Kd, char action) {
 void PD_Left(float speed, float Kp, float Kd, char action) {
   // หากเซนเซอร์ซ้ายยังติดเส้นเดิม ให้วิ่งพ้นก่อน
   while (normVal[0] >= LINE_TH) {
-    checkEmergencyStop();
     PD(speed, Kp, Kd);
   }
 
   // วิ่งจนกว่าริมซ้ายจะเจอเส้นตัวเดียว (ขวาไม่เจอ)
   while (true) {
-    checkEmergencyStop();
     PD(speed, Kp, Kd);
     if (normVal[0] >= LINE_TH && normVal[NUM_SENSORS - 1] < LINE_TH) {
       break;
@@ -441,13 +430,11 @@ void PD_Left(float speed, float Kp, float Kd, char action) {
 void PD_Right(float speed, float Kp, float Kd, char action) {
   // หากเซนเซอร์ขวายังติดเส้นเดิม ให้วิ่งพ้นก่อน
   while (normVal[NUM_SENSORS - 1] >= LINE_TH) {
-    checkEmergencyStop();
     PD(speed, Kp, Kd);
   }
 
   // วิ่งจนกว่าริมขวาจะเจอเส้นตัวเดียว (ซ้ายไม่เจอ)
   while (true) {
-    checkEmergencyStop();
     PD(speed, Kp, Kd);
     if (normVal[NUM_SENSORS - 1] >= LINE_TH && normVal[0] < LINE_TH) {
       break;
