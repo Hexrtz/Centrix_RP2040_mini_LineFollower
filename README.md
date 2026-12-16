@@ -13,7 +13,7 @@
    - **macOS / Linux:** `~/Documents/Arduino/libraries/`
    - **Windows:** `Documents\Arduino\libraries\`
 3. ปิดแล้วเปิด Arduino IDE ใหม่อีกครั้ง
-4. สามารถเรียกใช้ได้ทันทีจากเมนู: **File > Examples > Centrix_LineFollower_Normal > LineFollow_Simple**
+4. เปิดตัวอย่างได้จากเมนู: **File > Examples > Centrix_LineFollower_Normal** (เริ่มจาก `01_TestMotor` แล้วไล่ไปถึง `07_Competition_Template`)
 
 ### วิธีที่ 2: วางไฟล์ไว้ในโฟลเดอร์ Sketch โดยตรง
 นำไฟล์ `Centrix_LineFollower_Normal.h` และ `Centrix_LineFollower_Normal.cpp` ไปวางไว้ในโฟลเดอร์เดียวกันกับไฟล์ `.ino` ของคุณ แล้วเรียกใช้งาน:
@@ -91,3 +91,9 @@ Motor(speed + Power, speed - Power);
 | | `blinkLed(r, g, b, count, ms)` | สั่งกระพริบไฟ RGB |
 | | `LedGreen()`, `LedRed()`, `LedBlue()` | สั่งติดไฟสีเขียว, แดง, น้ำเงิน |
 | | `rainbowUpdate()` | อัปเดตสีไฟ Rainbow (เรียกในลูป) |
+
+---
+
+## License
+
+เผยแพร่ภายใต้สัญญาอนุญาต [MIT](LICENSE) — นำไปใช้ แก้ไข และแจกจ่ายต่อได้ โดยคงข้อความลิขสิทธิ์ไว้
