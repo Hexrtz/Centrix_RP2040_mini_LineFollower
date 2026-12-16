@@ -41,7 +41,7 @@ void loop() {
 }
 ```
 
-### สมการ PD (เหมือน SpaceS_LineFollow16sensor)
+### สมการ PD
 ```cpp
 Error = position() - 7500;                       // -7500 .. +7500
 Power = Kp * Error + Kd * (Error - Last_Error);
