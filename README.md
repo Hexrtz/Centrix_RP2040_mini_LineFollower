@@ -6,6 +6,11 @@
 ---
 
 ## วิธีติดตั้งเข้ากับ Arduino IDE
+📎 ลิงก์บอร์ด RP2040 (วางใน File → Preferences → Additional boards manager URLs)
+https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+
+📦 ไลบรารี Centrix (กด Code → Download ZIP)
+https://github.com/Hexrtz/Centrix_RP2040_mini_LineFollower
 
 ### วิธีที่ 1: คัดลอกโฟลเดอร์ไปยัง `Arduino/libraries`
 1. คัดลอกโฟลเดอร์ `Centrix_LineFollower_Normal` นี้ทั้งโฟลเดอร์
